@@ -280,13 +280,30 @@ body.locked{overflow:hidden}
 .tp.tele{display:inline-flex;align-items:center;gap:5px;background:color-mix(in srgb, var(--c) 16%, var(--surface));color:var(--text)}
 .types button .ico{margin-right:5px}
 .drow.tele{border-left-style:dashed}
+/* Día de partido: contorno del color de la persona sobre fondo claro + ⚽ */
+.seg.partido{background:var(--surface);color:var(--c);border:2px solid var(--c);line-height:17px;font-weight:700}
+.seg.partido.cl{border-left-width:0}.seg.partido.cr{border-right-width:0}
+.ball{margin-right:4px;font-size:12px;line-height:1}
+.tl .d .bar.partido{background:var(--surface);border:2px solid var(--c)}
+.md .dots i.partido{border-radius:1px;transform:rotate(45deg) scale(.85)}
+.entry.partido{border-left-style:double;border-left-width:6px}
+.entry.partido .av{background:var(--surface);color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.tp.partido{background:var(--surface);color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c)}
+.drow.partido{border-left-style:double;border-left-width:6px}
+.sw.partido{background:var(--surface);border:2px solid var(--accent)!important}
+/* Filtro por tipo */
+.team.types-f{padding-top:4px}
+.chip.tf{padding:6px 14px}
+.chip.tf .tsw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+.types-f.filtering .chip:not(.on){opacity:.45}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 28px}
 
 @media (max-width: 720px){
   .cell{min-height:74px;padding:4px}
   .bars{top:36px;grid-auto-rows:7px;row-gap:2px}
   .seg{height:7px;font-size:0;padding:0;margin:0 3px;border-radius:4px}
-  .seg .ico{display:none}
+  .seg .ico,.seg .ball{display:none}
+  .seg.partido{border-width:1.5px}
   .cell .holname{font-size:8.5px}
   .dow div{padding:6px 4px;text-align:center}
   .month-title h2{font-size:32px}
@@ -330,6 +347,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 28px}
 
 <main class="wrap">
   <div class="team" id="team"></div>
+  <div class="team types-f" id="tfilt"></div>
 
   <div class="layout">
     <section class="panel" aria-label="Mes">
@@ -366,6 +384,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 28px}
           <div><span class="sw" style="background:var(--hol)"></span>Festivo en Barcelona</div>
           <div><span class="sw" style="background:var(--weekend)"></span>Fin de semana</div>
           <div><span class="sw tele-bg" style="--c:var(--accent)"></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><rect x="8.5" y="11.5" width="7" height="4.6" rx=".8"/><path d="M10.5 18.2h3"/></svg> Teletrabajo (rayado, color claro)</div>
+          <div><span class="sw partido"></span>⚽ Día de partido (contorno, fondo blanco)</div>
           <div><span class="sw" style="background:var(--warn-bg);border-color:var(--warn)"></span>3 o más personas fuera</div>
           <div><span class="sw" style="background:transparent;border:2px solid var(--gold)"></span>Mes en curso</div>
         </div>
@@ -451,11 +470,20 @@ const COLOR = Object.fromEntries(TEAM.map(p=>[p.n,p.c]));
 const TYPES = ['Vacaciones','Otros'];
 const TELE = 'Teletrabajo';
 const TELE_OK = new Set(['Eulàlia','Roger','Jorge','Mireia','Luis','Duna']);
-const typesFor = p => TELE_OK.has(p) ? ['Vacaciones', TELE, 'Otros'] : TYPES;
+const MATCH = 'Día de partido';
+const ALL_TYPES = ['Vacaciones', TELE, MATCH, 'Otros'];
+const typesFor = p => TELE_OK.has(p) ? ['Vacaciones', TELE, MATCH, 'Otros'] : ['Vacaciones', MATCH, 'Otros'];
 const isTele = e => e && e.tipo === TELE;
+const isMatch = e => e && e.tipo === MATCH;
+const isSoft = e => isTele(e) || isMatch(e);   // no cuentan como «fuera» ni como días de vacaciones
+const tipoOf = e => (e && e.tipo) || 'Vacaciones';
+const BALL = '<span class="ball" aria-hidden="true">⚽</span>';
+const tipoIcon = e => isTele(e) ? ICON_TELE : (isMatch(e) ? BALL : '');
+const tipoCls = e => isTele(e) ? 'tele' : (isMatch(e) ? 'partido' : '');
 const ICON_TELE = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><rect x="8.5" y="11.5" width="7" height="4.6" rx=".8"/><path d="M10.5 18.2h3"/></svg>';
-const awayOn = k => [...new Set((byDay[k]||[]).filter(e=>!isTele(e)).map(e=>e.persona))];
+const awayOn = k => [...new Set((byDay[k]||[]).filter(e=>!isSoft(e)).map(e=>e.persona))];
 const teleOn = k => [...new Set((byDay[k]||[]).filter(isTele).map(e=>e.persona))];
+const matchOn = k => [...new Set((byDay[k]||[]).filter(isMatch).map(e=>e.persona))];
 
 /* Festivos laborales en Barcelona: los de Catalunya + 2 locales por año */
 const HOLIDAYS = {
@@ -505,7 +533,9 @@ let entries = [];
 let viewIdx = CUR_IDX;
 let yearShown = fromIdx(CUR_IDX).y;
 let view = 'cal';
-let filter = null;
+let filter = null;   // persona
+let tfilter = null;  // tipo
+const matchF = e => (!filter || e.persona===filter) && (!tfilter || tipoOf(e)===tfilter);
 let byDay = {};
 
 function index(){
@@ -654,10 +684,10 @@ function render(){
 function renderToday(){
   const d = NOW;
   $('#todayLbl').textContent = `${['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`;
-  const out = awayOn(TODAY), tele = teleOn(TODAY);
+  const out = awayOn(TODAY), tele = teleOn(TODAY), match = matchOn(TODAY);
   const hol = HOLIDAYS[TODAY];
   $('#todayWho').textContent = hol ? `Festivo: ${hol}` :
-    [out.length ? `Fuera hoy: ${out.join(', ')}` : 'Nadie de vacaciones hoy', tele.length ? `Teletrabajo: ${tele.join(', ')}` : ''].filter(Boolean).join(' · ');
+    [out.length ? `Fuera hoy: ${out.join(', ')}` : 'Nadie de vacaciones hoy', tele.length ? `Teletrabajo: ${tele.join(', ')}` : '', match.length ? `⚽ Partido: ${match.join(', ')}` : ''].filter(Boolean).join(' · ');
 }
 
 function renderTeam(){
@@ -666,6 +696,15 @@ function renderTeam(){
   el.innerHTML = '<span class="t-lbl">Filtrar</span>' +
     `<button type="button" class="chip all ${!filter?'on':''}" style="--c:var(--accent)" data-p="">Todos</button>` +
     TEAM.map(p => `<button type="button" class="chip ${filter===p.n?'on':''}" style="--c:${p.c}" data-p="${esc(p.n)}"><span class="av" style="background:${p.c}">${esc(initials(p.n))}</span>${esc(p.n)}</button>`).join('');
+  const tf = $('#tfilt');
+  tf.classList.toggle('filtering', !!tfilter);
+  const sw = t => t===TELE ? '<span class="tsw tele-bg" style="--c:var(--accent)"></span>'
+             : t===MATCH ? '<span class="tsw" style="background:var(--surface);box-shadow:inset 0 0 0 2px var(--accent)"></span>'
+             : t==='Otros' ? '<span class="tsw" style="background:var(--muted)"></span>'
+             : '<span class="tsw" style="background:var(--accent)"></span>';
+  tf.innerHTML = '<span class="t-lbl">Tipo</span>' +
+    `<button type="button" class="chip tf all ${!tfilter?'on':''}" style="--c:var(--accent)" data-tf="">Todos</button>` +
+    ALL_TYPES.map(t => `<button type="button" class="chip tf ${tfilter===t?'on':''}" style="--c:var(--accent)" data-tf="${esc(t)}">${sw(t)}${t===MATCH?'⚽ ':''}${esc(t)}</button>`).join('');
 }
 
 function renderMonth(){
@@ -699,8 +738,8 @@ function renderCal(y,m){
       return { e, a, b, col, span, cl: e.desde < a, cr: e.hasta > b };
     }).sort((s,t)=>
       // 1º la persona filtrada (siempre arriba), 2º vacaciones antes que teletrabajo, 3º por día y duración
-      ((filter && t.e.persona===filter) - (filter && s.e.persona===filter)) ||
-      (isTele(s.e) - isTele(t.e)) ||
+      ((filter||tfilter) ? (matchF(t.e) - matchF(s.e)) : 0) ||
+      (isSoft(s.e) - isSoft(t.e)) ||
       s.col-t.col || t.span-s.span ||
       TEAM.findIndex(p=>p.n===s.e.persona)-TEAM.findIndex(p=>p.n===t.e.persona));
     // Asignación de líneas: cada barra va a la primera línea libre en sus días. Sin límite: se ve a todo el mundo.
@@ -730,8 +769,8 @@ function renderCal(y,m){
     const bars = shown.map(s => {
       const p = s.e.persona;
       const n = workdays(s.e.desde, s.e.hasta);
-      const tl = isTele(s.e);
-      return `<div class="seg ${tl?'tele tele-bg':''} ${s.cl?'cl':''} ${s.cr?'cr':''} ${filter && filter!==p?'dim':''}" style="--c:${COLOR[p]||'#888'};grid-column:${s.col+1} / span ${s.span};grid-row:${s.lane+1}" title="${esc(p)} · ${esc(s.e.tipo||'Vacaciones')}${s.e.nota?' · '+esc(s.e.nota):''}">${tl?ICON_TELE:''}${esc(p)}${s.span>1 && !s.cl?`<small>${esc(fmtShort(s.e.desde))} → ${esc(fmtShort(s.e.hasta))} · ${n} d</small>`:''}</div>`;
+      const tl = isTele(s.e), mt = isMatch(s.e);
+      return `<div class="seg ${tl?'tele tele-bg':''} ${mt?'partido':''} ${s.cl?'cl':''} ${s.cr?'cr':''} ${!matchF(s.e)?'dim':''}" style="--c:${COLOR[p]||'#888'};grid-column:${s.col+1} / span ${s.span};grid-row:${s.lane+1}" title="${esc(p)} · ${esc(s.e.tipo||'Vacaciones')}${s.e.nota?' · '+esc(s.e.nota):''}">${tipoIcon(s.e)}${esc(p)}${s.span>1 && !s.cl?`<small>${esc(fmtShort(s.e.desde))} → ${esc(fmtShort(s.e.hasta))} · ${n} d</small>`:''}</div>`;
     }).join('');
     html += `<div class="week">${cells}<div class="bars">${bars}</div></div>`;
   }
@@ -755,7 +794,7 @@ function renderTimeline(y,m){
       const prev = has && (byDay[isoOf(new Date(y,m,d-1))]||[]).some(e=>e.persona===p.n);
       const next = has && (byDay[isoOf(new Date(y,m,d+1))]||[]).some(e=>e.persona===p.n);
       const cls = ['d', isWeekend(dt)&&'we', HOLIDAYS[k]&&'hol', has&&!prev&&'start', has&&!next&&'end', dimRow].filter(Boolean).join(' ');
-      h += `<div class="${cls}" style="--c:${p.c}" data-day="${k}">${has?`<div class="bar ${isTele(ent)?'tele tele-bg':''}" title="${esc(ent.tipo||'Vacaciones')}"></div>`:''}</div>`;
+      h += `<div class="${cls}" style="--c:${p.c}" data-day="${k}">${has?`<div class="bar ${isTele(ent)?'tele tele-bg':''} ${isMatch(ent)?'partido':''}" style="${tfilter && tipoOf(ent)!==tfilter?'opacity:.22':''}" title="${esc(ent.tipo||'Vacaciones')}"></div>`:''}</div>`;
     }
   }
   $('#tlView').innerHTML = h + '</div>';
@@ -763,7 +802,7 @@ function renderTimeline(y,m){
 
 function renderPeople(){
   $('#people').innerHTML = TEAM.map(p => {
-    const mine = entries.filter(e=>e.persona===p.n && !isTele(e));
+    const mine = entries.filter(e=>e.persona===p.n && !isSoft(e));
     const inYear = y => mine.reduce((s,e)=>{
       const a = e.desde > `${y}-01-01` ? e.desde : `${y}-01-01`;
       const b = e.hasta < `${y}-12-31` ? e.hasta : `${y}-12-31`;
@@ -788,11 +827,11 @@ function renderYear(){
     for (let d=1; d<=days; d++){
       const dt = new Date(Y,m,d), k = isoOf(dt);
       let dayEnts = [...new Map((byDay[k]||[]).map(e=>[e.persona,e])).values()];
-      dayEnts.forEach(e=>{ if (!isTele(e)) monthPeople.add(e.persona); });
-      if (filter) dayEnts = dayEnts.filter(e=>e.persona===filter);
-      const people = dayEnts.map(e=>e.persona + (isTele(e)?' (teletrabajo)':''));
+      dayEnts.forEach(e=>{ if (!isSoft(e)) monthPeople.add(e.persona); });
+      if (filter || tfilter) dayEnts = dayEnts.filter(matchF);
+      const people = dayEnts.map(e=>e.persona + (isTele(e)?' (teletrabajo)':'') + (isMatch(e)?' (partido)':''));
       const hol = HOLIDAYS[k];
-      const dots = dayEnts.slice(0,3).map(e=>`<i class="${isTele(e)?'tele':''}" style="--c:${COLOR[e.persona]}"></i>`).join('');
+      const dots = dayEnts.slice(0,3).map(e=>`<i class="${tipoCls(e)}" style="--c:${COLOR[e.persona]}"></i>`).join('');
       cells += `<div class="md ${isWeekend(dt)?'we':''} ${hol?'hol':''} ${k===TODAY?'today':''} ${people.length?'busy':''}" title="${hol?esc(hol):''}${people.length?(hol?' · ':'')+esc(people.join(', ')):''}">${d}<span class="dots">${dots}</span></div>`;
     }
     const idx = mIdx(Y,m);
@@ -805,18 +844,18 @@ function renderYear(){
 }
 
 function renderList(){
-  const shown = entries.filter(e=>!filter || e.persona===filter).sort((a,b)=>a.desde.localeCompare(b.desde) || a.persona.localeCompare(b.persona));
-  $('#listCount').textContent = shown.length ? `${shown.length} registro${shown.length>1?'s':''}${filter?' de '+filter:''}` : '';
-  if (!shown.length){ $('#list').innerHTML = `<div class="empty">${filter?esc(filter)+' aún no tiene días apuntados.':'Todavía no hay ausencias. Pulsa «Añadir mis días fuera» para empezar.'}</div>`; return; }
+  const shown = entries.filter(matchF).sort((a,b)=>a.desde.localeCompare(b.desde) || a.persona.localeCompare(b.persona));
+  $('#listCount').textContent = shown.length ? `${shown.length} registro${shown.length>1?'s':''}${filter?' de '+filter:''}${tfilter?' · '+tfilter:''}` : '';
+  if (!shown.length){ $('#list').innerHTML = `<div class="empty">${(filter||tfilter)?'No hay registros con este filtro.':'Todavía no hay ausencias. Pulsa «Añadir mis días fuera» para empezar.'}</div>`; return; }
   $('#list').innerHTML = shown.map(e => {
     const n = workdays(e.desde,e.hasta);
     const past = e.hasta < TODAY;
-    const tl = isTele(e);
-    return `<div class="entry ${tl?'tele':''}" style="--c:${COLOR[e.persona]||'#888'};${past?'opacity:.6':''}">
+    const tl = isTele(e), mt = isMatch(e);
+    return `<div class="entry ${tipoCls(e)}" style="--c:${COLOR[e.persona]||'#888'};${past?'opacity:.6':''}">
       <span class="av">${esc(initials(e.persona||'?'))}</span>
       <div class="info"><div class="t1">${esc(e.persona)} · ${e.desde===e.hasta?esc(fmtShort(e.desde)):esc(fmtShort(e.desde))+' → '+esc(fmtShort(e.hasta))}</div>
-      <div class="t2">${n} día${n!==1?'s':''} ${tl?'de teletrabajo':'laborable'+(n!==1?'s':'')}${e.nota?' · '+esc(e.nota):''}</div></div>
-      <span class="tp ${tl?'tele':''}">${tl?ICON_TELE:''}${esc(e.tipo||'Vacaciones')}</span>
+      <div class="t2">${n} día${n!==1?'s':''} ${tl?'de teletrabajo':mt?'de partido':'laborable'+(n!==1?'s':'')}${e.nota?' · '+esc(e.nota):''}</div></div>
+      <span class="tp ${tipoCls(e)}">${tipoIcon(e)}${esc(e.tipo||'Vacaciones')}</span>
       <button type="button" class="icon-btn" data-del="${esc(e.id)}" aria-label="Borrar periodo" title="Borrar periodo">✕</button>
     </div>`;
   }).join('');
@@ -846,8 +885,8 @@ function drawDayBox(){
   if (!list.length){ box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   box.innerHTML = `<div class="dbt">Apuntados el ${esc(fmtShort(modalDay))}</div>` + list.map(e =>
-    `<div class="drow ${isTele(e)?'tele':''}" style="--c:${COLOR[e.persona]||'#888'}">
-      <span class="dn">${isTele(e)?ICON_TELE+' ':''}${esc(e.persona)}<small>${esc(fmtShort(e.desde))}${e.desde!==e.hasta?' → '+esc(fmtShort(e.hasta)):''} · ${esc(e.tipo||'Vacaciones')}</small></span>
+    `<div class="drow ${tipoCls(e)}" style="--c:${COLOR[e.persona]||'#888'}">
+      <span class="dn">${tipoIcon(e)}${esc(e.persona)}<small>${esc(fmtShort(e.desde))}${e.desde!==e.hasta?' → '+esc(fmtShort(e.hasta)):''} · ${esc(e.tipo||'Vacaciones')}</small></span>
       <button type="button" class="sbtn" data-rmday="${esc(e.persona)}">Quitar este día</button>
       ${e.desde!==e.hasta?`<button type="button" class="sbtn" data-rmall="${esc(e.id)}">Borrar todo el periodo</button>`:''}
     </div>`).join('');
@@ -864,8 +903,8 @@ function drawForm(){
   $('#whoGrid').innerHTML = TEAM.map(p=>`<button type="button" class="${form.persona===p.n?'on':''}" style="--c:${p.c}" data-who="${esc(p.n)}"><span class="av" style="background:${p.c}">${esc(initials(p.n))}</span>${esc(p.n)}</button>`).join('');
   const opts = typesFor(form.persona);
   if (!opts.includes(form.tipo)) form.tipo = 'Vacaciones';
-  $('#types').innerHTML = opts.map(t=>`<button type="button" class="${form.tipo===t?'on':''}" data-t="${esc(t)}">${t===TELE?ICON_TELE:''}${esc(t)}</button>`).join('');
-  $('#mdlTitle').textContent = del ? 'Quitar días' : (form.tipo===TELE ? 'Añadir teletrabajo' : 'Añadir días fuera');
+  $('#types').innerHTML = opts.map(t=>`<button type="button" class="${form.tipo===t?'on':''}" data-t="${esc(t)}">${t===TELE?ICON_TELE:''}${t===MATCH?'⚽ ':''}${esc(t)}</button>`).join('');
+  $('#mdlTitle').textContent = del ? 'Quitar días' : (form.tipo===TELE ? 'Añadir teletrabajo' : form.tipo===MATCH ? 'Añadir día de partido' : 'Añadir días fuera');
   drawSummary();
 }
 
@@ -884,8 +923,8 @@ function drawSummary(){
   const hols = Object.keys(HOLIDAYS).filter(k=>k>=a && k<=b && !isWeekend(parse(k)));
   const others = new Set();
   const d = parse(a), e = parse(b);
-  while (d<=e){ (byDay[isoOf(d)]||[]).forEach(x=>{ if (x.persona!==form.persona && !isTele(x)) others.add(x.persona); }); d.setDate(d.getDate()+1); }
-  $('#sum').innerHTML = `<b>${n} día${n!==1?'s':''} ${form.tipo===TELE?'de teletrabajo':'laborable'+(n!==1?'s':'')}</b> · ${cal} natural${cal!==1?'es':''}` +
+  while (d<=e){ (byDay[isoOf(d)]||[]).forEach(x=>{ if (x.persona!==form.persona && !isSoft(x)) others.add(x.persona); }); d.setDate(d.getDate()+1); }
+  $('#sum').innerHTML = `<b>${n} día${n!==1?'s':''} ${form.tipo===TELE?'de teletrabajo':form.tipo===MATCH?'de partido':'laborable'+(n!==1?'s':'')}</b> · ${cal} natural${cal!==1?'es':''}` +
     (hols.length?`<div>Incluye festivo: ${hols.map(k=>esc(HOLIDAYS[k])).join(', ')} (no cuenta)</div>`:'') +
     (others.size?`<div class="warn">Coincides con: ${esc([...others].join(', '))}</div>`:'');
 }
@@ -965,6 +1004,8 @@ $('#year').addEventListener('click', e=>{ const b = e.target.closest('[data-i]')
 function setFilter(p){ filter = (p && filter!==p) ? p : null; renderTeam(); renderMonth(); renderYear(); renderList(); }
 $('#team').addEventListener('click', e=>{ const b = e.target.closest('[data-p]'); if (b) setFilter(b.dataset.p); });
 $('#people').addEventListener('click', e=>{ const b = e.target.closest('[data-p]'); if (b) setFilter(b.dataset.p); });
+$('#tfilt').addEventListener('click', e=>{ const b = e.target.closest('[data-tf]'); if (!b) return;
+  const t = b.dataset.tf; tfilter = (t && tfilter!==t) ? t : null; renderTeam(); renderMonth(); renderYear(); renderList(); });
 
 $('#list').addEventListener('click', async e=>{
   const b = e.target.closest('[data-del]'); if (!b) return;
